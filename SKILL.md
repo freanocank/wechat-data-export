@@ -13,6 +13,10 @@ Use the existing authorization for the selected account, conversation and task. 
 
 One Windows user can select different authorized accounts, one at a time. Set `WECHAT_ACCOUNT` when multiple accounts exist and for every Windows refresh. A prior mirror selected with `WECHAT_DECRYPTED_DIR` is read-only. Stop on failed identity, ownership or access checks. Do not bypass restrictions, elevate privileges, change platform protections or collect credentials automatically. See [data handling](SECURITY.md).
 
+## Incremental updates
+
+Stay within the requested sources and output layers. Run the required access diagnostic once per task and reuse its result. Check the requested time window once, including any required source ID comparison, and screen only new or changed material. Do not add simulated omissions, historical rescans, unrelated repository checks or extra verification passes. Retry only a failed step or a changed input. Stop when the requested update succeeds. Run a broader audit only when explicitly requested.
+
 ## Resolve the runtime
 
 Use the directory containing this `SKILL.md` as `SKILL_DIR`; never assume a fixed installation path.
