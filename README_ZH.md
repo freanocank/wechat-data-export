@@ -6,7 +6,11 @@
 
 [English](README.md) | 中文
 
-在 macOS 和 Windows 本机检索、转写和导出本人有权访问的微信 4.x 聊天记录，阅读和导出本机缓存的朋友圈。可选择图片和视频嵌入离线 HTML。支持独立命令行、[Codex Skill](https://developers.openai.com/codex/skills) 和可选的 [MCP 服务](https://developers.openai.com/codex/mcp)。
+在 macOS 或 Windows 上检索获准访问的微信 4.x 聊天记录，转写已下载的语音，选择图片和视频生成离线 HTML。朋友圈只能导出这台设备上已缓存的内容。
+
+[快速开始](#快速开始) · [导出与语音](#导出与语音) · [朋友圈](#朋友圈) · [安全模型](#安全模型)
+
+命令行可以独立使用。需要接入助手时，再选择 [Codex 技能](https://developers.openai.com/codex/skills) 或 [MCP 服务](https://developers.openai.com/codex/mcp)。
 
 本项目由第三方独立维护，与腾讯无隶属关系。代码包含本地数据库解密和客户端密钥读取组件。详见[安全与授权说明](SECURITY.md)。
 

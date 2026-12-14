@@ -6,7 +6,11 @@
 
 English | [中文](README_ZH.md)
 
-Search, transcribe and export your authorized WeChat 4.x chat history on macOS and Windows. Read and export locally cached Moments. Choose which pictures and videos to include in an offline HTML archive. Use the CLI directly or connect the optional [MCP server](https://developers.openai.com/codex/mcp) and [Codex skill](https://developers.openai.com/codex/skills).
+Search your authorized WeChat 4.x conversations on macOS or Windows, transcribe downloaded voice messages and build an offline HTML archive with selected media. Moments coverage depends on what the device has cached.
+
+[Quick start](#quick-start) · [Export and voice](#export-and-voice) · [Moments](#moments) · [Security model](#security-model)
+
+The CLI works on its own. The [Codex skill](https://developers.openai.com/codex/skills) and [MCP server](https://developers.openai.com/codex/mcp) are optional.
 
 This independent project is unaffiliated with Tencent. It includes local database decryption and components that access client key material. See [access and data handling](SECURITY.md).
 
