@@ -20,7 +20,9 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # skill 根
+# Embedded Python and -I omit the script directory needed for local export modules.
+_SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path[:0] = [str(_SCRIPT_DIR.parents[1]), str(_SCRIPT_DIR)]
 import config  # noqa: E402
 import appmsg  # noqa: E402
 import contacts  # noqa: E402

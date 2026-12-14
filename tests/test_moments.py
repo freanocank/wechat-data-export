@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import stat
+import subprocess
 import sys
 from contextlib import closing
 from datetime import datetime
@@ -214,6 +215,17 @@ def test_sqlcipher_page_boundary_with_negative_key_and_literal_newlines(timeline
         {k: str(v) for k, v in dict(row).items()} for row in db._exec_sqlite3(p, sql)])
     result = moments.read_moments()
     assert [post["body"] for post in result["moments"]] == [f"{i},\n中" for i in range(1, 7)]
+
+
+def test_isolated_cli_loads_export_modules_before_validating_options(tmp_path):
+    # Embedded Python omits the script directory. Reject this request before accessing any account.
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-X", "utf8", str(Path(query.__file__).resolve()),
+         "moments", "--delta", "changes.json"],
+        cwd=tmp_path, capture_output=True, timeout=30,
+    )
+    assert result.returncode == 2 and b"--archive" in result.stderr, result.stderr
+    assert not list(tmp_path.iterdir())
 
 
 def test_cli_export_defaults_and_safe_html(timeline, tmp_path, monkeypatch, capsys):
