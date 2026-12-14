@@ -56,6 +56,16 @@ messages.json
 messages.csv
 chat*.html
 chat*.htm
+moments*.html
+moments*.htm
+moments*.txt
+moments*.json
+.moments-*.json
+moments*.json.lock
+*朋友圈*.html
+*朋友圈*.htm
+*朋友圈*.txt
+*朋友圈*.json
 *聊天*.html
 *聊天*.json
 *聊天*.csv

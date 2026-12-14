@@ -440,7 +440,8 @@ def test_rpc_voice_cache_and_one_document(tmp_path, win_backend, monkeypatch):
     async def verify():
         async with create_connected_server_and_client_session(server.mcp) as client:
             tools = (await client.list_tools()).tools
-            assert len(tools) == 9
+            assert len(tools) == 10
+            assert 'wechat_read_moments' in {tool.name for tool in tools}
             voice = await client.call_tool('wechat_transcribe_voice', {'contact': SAMPLE_WXID})
             assert not voice.isError
             assert json.loads(voice.content[0].text)['messages'][0]['transcript'] == 'hello'
@@ -462,7 +463,7 @@ def test_embedded_server_imports_without_working_directory(tmp_path):
     output = subprocess.check_output([sys.executable, '-I', '-c', code, str(path)],
                                      cwd=tmp_path, env={**os.environ, 'WECHAT_MCP_MODE': 'full'},
                                      timeout=45)
-    assert output.strip() == b'9'
+    assert output.strip() == b'10'
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='Windows stdio and SQLite mirror')

@@ -49,7 +49,7 @@ class PrivateFilesTests(unittest.TestCase):
     def test_force_added_private_paths_blocked_even_with_empty_contents(self):
         for name in ("local/key.txt", "部门聊天记录.html", "renamed.db-wal", "x.media-a1.json", "a.assets-id/image.jpg",
                      "decrypted/notes.txt", "session.sqlite3-shm", "config.json", "docs/部门聊天记录.md",
-                     "项目群聊天.md", "docs/部门聊天导出.md"):
+                     "项目群聊天.md", "docs/部门聊天导出.md", "moments-test.json", "我的朋友圈.html"):
             with self.subTest(path=name):
                 path = self.root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,6 +65,9 @@ class PrivateFilesTests(unittest.TestCase):
                     b"\xef\xbb\xbftime,conversation,conv_id,sender,sender_id,type,type_code,content,table,local_id,server_id\nsynthetic-record",
                     "时间,会话,会话ID,发送者,发送者ID,类型,type码,正文,来源表,本地消息ID,服务端消息ID\nsynthetic-record".encode(),
                     b'<!doctype html><html><video src="data:video/mp4;base64,synthetic-record">',
+                    b'<!doctype html><meta name="generator" content="WeChat Moments">synthetic-record',
+                    "=== 微信朋友圈 ===\nsynthetic-record".encode(),
+                    b'{"schema_version":1,"source":"wechat_moments_cache","moments":["synthetic-record"]}',
                     b'{"schema_version":1,"conversation":{},"messages":["synthetic-record"]}'):
             path.write_bytes(raw)
             self.git("add", "-f", "--", path.name)

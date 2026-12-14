@@ -1,4 +1,4 @@
 interface:
   display_name: "WeChat Data Export"
-  short_description: "Search and export your local WeChat history"
+  short_description: "Search and export local WeChat chats and Moments"
   default_prompt: "Use $wechat-data-export to summarize my recent local WeChat messages."

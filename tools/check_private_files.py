@@ -17,6 +17,8 @@ PRIVATE_NAMES = (
     "*.sqlite", "*.sqlite-*", "*.sqlite3", "*.sqlite3-*", "*.sqlcipher", "*.dmp", "*.pfx",
     "*.media.json", "*.media-*.json", "recon_report*.json", "*-map.json", "chat*.html",
     "chat*.htm", "chat*.json", "chat*.txt", "chat*.csv", "chat.md", "messages.json", "messages.csv",
+    "moments*.html", "moments*.htm", "moments*.txt", "moments*.json", ".moments-*.json",
+    "*朋友圈*.html", "*朋友圈*.htm", "*朋友圈*.txt", "*朋友圈*.json",
     "*聊天*.htm", "*聊天*.html", "*聊天*.json", "*聊天*.csv", "*聊天*.txt", "*聊天记录.md", "*聊天导出.md",
     "key.bin", "*.pem", "*.db.bak", "*.log", "*.silk", "内存提取输出*", "解密消息样本*",
 )
@@ -41,6 +43,8 @@ def restricted_content(data):
         return True
     head = raw[:65536].lower()
     # Recognize exported transcripts by their headers even if the file was renamed.
+    if head.startswith("=== 微信朋友圈 ===".encode()):
+        return True
     if head.startswith("=== 与 ".encode()) and " 的对话 ===".encode() in head:
         return True
     if head.startswith((b"time,conversation,conv_id,sender,sender_id,type,type_code,content,",
@@ -53,11 +57,12 @@ def restricted_content(data):
     if head.startswith((b"<!doctype html", b"<html")):
         return any(mark in head for mark in (
             b"<article><header><b>", b"data:video/", b"data:image/", b"wechat transcript", b".assets-",
-            b"media-src ", b"attachment-status",
+            b"media-src ", b"attachment-status", b"wechat moments",
         ))
     if head.startswith((b"{", b"[")):
         return any(all(k in head for k in group) for group in (
             (b'"schema_version"', b'"conversation"', b'"messages"'),
+            (b'"schema_version"', b'"wechat_moments_cache"'),
             (b'"local_id"', b'"conv_id"', b'"sender"'),
             (b'"assets_directory"', b'"attachments"'),
             (b'"entries"', b'"snapshot"', b'"message"'),

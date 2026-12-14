@@ -6,7 +6,7 @@
 
 [English](README.md) | 中文
 
-在 macOS 和 Windows 本机检索、转写和导出本人有权访问的微信 4.x 聊天记录。可选择图片和视频嵌入离线 HTML。支持独立命令行、[Codex Skill](https://developers.openai.com/codex/skills) 和可选的 [MCP 服务](https://developers.openai.com/codex/mcp)。
+在 macOS 和 Windows 本机检索、转写和导出本人有权访问的微信 4.x 聊天记录，阅读和导出本机缓存的朋友圈。可选择图片和视频嵌入离线 HTML。支持独立命令行、[Codex Skill](https://developers.openai.com/codex/skills) 和可选的 [MCP 服务](https://developers.openai.com/codex/mcp)。
 
 本项目由第三方独立维护，与腾讯无隶属关系。代码包含本地数据库解密和客户端密钥读取组件。详见[安全与授权说明](SECURITY.md)。
 
@@ -76,12 +76,13 @@ Agent 调用建议使用 `--json`；人工调试可省略。
 
 搜索会分批解码全部压缩正文及类型 49 候选，不再受“最近若干条卡片”的固定窗口限制，也不会建立持久化明文搜索索引。
 
-可选的 MCP 服务提供 9 个工具。
+可选的 MCP 服务提供 10 个工具。
 
 | 工具 | 用途 |
 |---|---|
 | `wechat_list_chats` | 默认每页 100 个会话，通过 `offset` 继续读取 |
 | `wechat_read_chat` | 读取联系人或群聊 |
+| `wechat_read_moments` | 按作者、日期、类型、关键词、评论和互动人筛选朋友圈。默认最近 7 天的 20 条，每页最多 100 条 |
 | `wechat_search_messages` | 全文搜索 |
 | `wechat_recent_messages` | 查看最近动态 |
 | `wechat_chat_summary` | 提供结构化近期聊天上下文 |
@@ -91,6 +92,26 @@ Agent 调用建议使用 `--json`；人工调试可省略。
 | `wechat_read_received_file` | 按文件名在当前账号的接收目录中提取正文。重名时用 `file_id` 选择，按需用 `export=true` 另存副本 |
 
 例如，问“项目群最近三张截图里有什么报错？”时，工具将图片和消息时间发给客户端，不生成聊天归档。要长期保存文字、图片和视频，可用下面的单文件 HTML 导出。缺失、仍加密或不支持的图片会返回状态。接收文件按账号查找，不能仅凭文件名判断发件人。图片、文字和转写可能进入客户端日志或云端模型。详见[媒体工具与依赖](references/export-transcription.md#mcp-media-tools)。
+
+## 朋友圈
+
+```bash
+.venv/bin/python scripts/common/query.py moments -d 7 -n 20 --json
+.venv/bin/python scripts/common/query.py moments --mine -d 30 --interactions -o ~/moments-self.html
+.venv/bin/python scripts/common/query.py moments --author "张三" --start 2026-10-01 --end 2026-10-31 -k 旅行 -o ~/moments-trip.json
+.venv/bin/python scripts/common/query.py moments --kind 图片 --participant "小林" --comment "下次" -d 30 --json
+.venv/bin/python scripts/common/query.py moments --mine -d 30 --interactions --media all --archive ~/moments-history.json --delta ~/moments-change-01.json --report ~/moments-check-01.json -o ~/moments-01.html
+```
+
+只读取所选账号的本机缓存。电脑上的动态和互动可能缺失或过期。Windows 快照需包含 `db_storage/sns/sns.db`。通过 `--mine` 只看本人，或用 `--author` 指定昵称、备注、wxid。重名时用候选 wxid 重试。起止日期均包含当天，`--all` 明确选择全部本机缓存。
+
+翻页时把 `next_cursor` 传给 `--cursor`，保留原筛选条件。它会固定首屏时间范围，在上一页最后一条之后继续。旧的 `--offset` 按当前位置跳过指定条数，缓存变化时可能重复。`--participant` 精确匹配点赞人或评论人的昵称、wxid，和 `--comment` 合用时只匹配这个人写的评论。开启 `--interactions` 后，`-k` 也会搜索评论正文。
+
+指定新的 `.html`、`.txt` 或 `.json` 文件后，默认导出所选范围内的全部匹配项，可用 `-n` 限制条数。默认显示赞和评论的缓存数量，添加 `--interactions` 才包含点赞人和评论正文。单文件 HTML 可离线搜索、按作者和类型筛选。筛选不会从文件中删掉其他内容。
+
+图片和视频默认只列出数量和类型。用 `--media images`、`videos` 或 `all` 自动匹配当前账号朋友圈缓存中可读、校验值一致的文件。单个文件默认上限 100 MiB，可用 `--media-max-mb` 调整。HTML 直接嵌入文件，JSON 会在旁边保存媒体目录。可用 `--media-map 映射.json` 为指定附件提供已保存的本地文件。不会下载远程原件或解密媒体。
+
+最后一条命令会创建或更新同一个 `--archive` 归档。再次执行时保持账号、作者、检索条件、互动和媒体选项一致，给 `--delta`、`--report` 和 `-o` 换新文件名。每次重新检查指定日期内的动态并更新互动，未读到的旧动态会标注保留。增量文件仅含新增和更新的动态。报告按编号列出解析失败、媒体状态和互动列表的记录情况。详见[朋友圈导出说明](references/export-transcription.md#moments)。
 
 ## 导出与语音
 
@@ -136,7 +157,7 @@ TXT 显示相对路径，`.md` 和 `.html` 可预览支持的本地图片。安�
 python3 -m pytest -q
 python3 -m compileall -q appmsg.py config.py contacts.py crypto.py db.py message.py server.py scripts/common scripts/windows
 bash -n setup.sh scripts/macos/extract_key.sh
-.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 9"
+.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 10"
 ```
 
 真实数据检查见 [e2e/README.md](e2e/README.md)。Skill 入口是 [SKILL.md](SKILL.md)；平台和导出细节放在 `references/`，减少 Agent 默认上下文。

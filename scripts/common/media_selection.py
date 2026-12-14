@@ -171,16 +171,16 @@ def stage_media(source, directory, token, kind, selection, *, expected_md5=None)
     return {"status": "resolved", "kind": kind, "path": (Path(directory.name) / target.name).as_posix()}
 
 
-def media_markup(kind, relative, inline_root=None):
+def media_markup(kind, relative, inline_root=None, *, label="聊天"):
     """Stream data URLs in multiples of three bytes so padding only occurs once."""
     video = kind == "video"
     url = escape(quote(relative, safe="/"), quote=True)
     if not video and inline_root is None:
         yield f'<a href="{url}">'
     if video:
-        yield '<video controls playsinline preload="metadata" aria-label="聊天视频" src="'
+        yield f'<video controls playsinline preload="metadata" aria-label="{escape(label)}视频" src="'
     else:
-        yield '<img alt="聊天图片" loading="lazy" src="'
+        yield f'<img alt="{escape(label)}图片" loading="lazy" src="'
     if inline_root is None:
         yield url
     else:

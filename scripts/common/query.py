@@ -8,6 +8,7 @@
   recent [-d D -n N]          最近动态
   summary [-d D]              结构化摘要(待办分析)
   events [-e EVENT -d D -n N] 系统事件（拍一拍/撤回/群事件等）
+  moments [-d D -n N -o PATH] 阅读、检索和导出本机朋友圈缓存
 
 用法: python query.py <子命令> [参数] [--json]
 """
@@ -17,6 +18,7 @@ import time
 import json
 import argparse
 from datetime import datetime
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # skill 根
 import config  # noqa: E402
@@ -572,6 +574,81 @@ def _human(cmd: str, r) -> str:
     return json.dumps(r, ensure_ascii=False, indent=2)
 
 
+def _moments_cli(args, parser):
+    import moments
+    import moments_archive
+    from media_selection import load_media_map
+
+    html = args.output and args.output.suffix.lower() in (".html", ".htm")
+    if args.output and not html and args.output.suffix.lower() not in (".json", ".txt"):
+        parser.error("朋友圈导出需要 .html、.json 或 .txt 文件名。")
+    if args.archive and (args.offset or args.cursor or args.limit is not None):
+        parser.error("增量归档需要读取所选范围内的全部匹配项，请移除分页选项。")
+    if args.delta and not args.archive:
+        parser.error("--delta 需要指定 --archive。")
+    if (args.media or args.media_map) and not (html or args.archive or args.report or
+                                                (args.output and args.output.suffix.lower() == ".json")):
+        parser.error("媒体匹配需要 HTML、JSON、--archive 或 --report 文件。")
+    if args.media_max_mb is not None and not (args.media or args.media_map):
+        parser.error("媒体大小限制需要搭配 --media 或 --media-map。")
+    if args.author is not None and not args.author.strip():
+        parser.error("请提供作者名称或 wxid。")
+    for name in ("output", "archive", "report", "delta"):
+        target = getattr(args, name)
+        if target:
+            target = target.expanduser()
+            setattr(args, name, target)
+            if name != "output" and target.suffix.lower() != ".json":
+                parser.error("归档、增量和报告文件需要 .json 扩展名。")
+            if name != "archive" and os.path.lexists(target):
+                parser.error("输出文件已存在，请换一个新文件名。")
+            if not target.parent.is_dir():
+                parser.error("输出目录不存在。")
+    exporting = args.output or args.archive or args.report
+    limit = args.limit if args.limit is not None or exporting else 20
+    context = {} if exporting else None
+    result = moments.read_moments(
+        days=args.days, start=args.start, end=args.end, all_cached=args.all_cached,
+        mine=args.mine, author=args.author or "", keyword=args.keyword,
+        include_interactions=args.interactions, limit=limit, offset=args.offset,
+        cursor=args.cursor, comment=args.comment, participant=args.participant, kind=args.kind, context=context,
+    )
+    if "error" in result:
+        print(json.dumps(result, ensure_ascii=False) if args.json else _human("moments", result),
+              file=sys.stdout if args.json else sys.stderr)
+        raise SystemExit(1)
+    if exporting:
+        try:
+            moments_archive.write_export(
+                result, args.output, load_media_map(args.media_map), context=context, mode=args.media,
+                max_mb=args.media_max_mb if args.media_max_mb is not None else 100,
+                archive=args.archive, report=args.report, delta=args.delta,
+            )
+        except FileExistsError:
+            parser.error("输出文件已存在或归档正在更新。")
+        except PermissionError:
+            parser.error("账号、目录或媒体访问检查未通过。")
+        except (OSError, ValueError) as exc:
+            messages = {
+                "different_archive_scope": "归档账号、筛选条件、互动选项或媒体选项不一致，请使用原条件或新归档。",
+                "invalid_archive": "文件不是有效的增量归档，原文件未覆盖。",
+                "duplicate_paths": "归档、报告、增量及导出文件不能共用路径。",
+            }
+            parser.error(messages.get(str(exc), "写入失败，请检查目录权限、归档文件、媒体大小和映射。"))
+        result.pop("moments")
+        result.pop("archive", None)
+        for name in ("output", "archive", "delta", "report"):
+            target = getattr(args, name)
+            if target:
+                result[name] = str(target)
+        if not args.json:
+            print(f'已处理 {result["count"]} / {result["total"]} 条朋友圈。{result["notice"]}')
+            print("\n".join(moments_archive._report_lines(result)))
+            print("\n".join(str(p) for p in (args.archive, args.output, args.delta, args.report) if p))
+            return
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else moments_archive.text_view(result))
+
+
 def main():
     ap = argparse.ArgumentParser(description="WeChat Data Export 命令行查询")
     base = argparse.ArgumentParser(add_help=False)
@@ -597,6 +674,29 @@ def main():
     p.add_argument("-e", "--event", default="")
     p.add_argument("-d", "--days", type=int, default=30)
     p.add_argument("-n", "--limit", type=int, default=100)
+    p = sub.add_parser("moments", parents=[base], help="只读查询和导出本机缓存的朋友圈")
+    authors = p.add_mutually_exclusive_group()
+    authors.add_argument("--mine", action="store_true", help="只看本人发布的动态")
+    authors.add_argument("--author", help="按作者昵称、备注或 wxid 筛选")
+    p.add_argument("-k", "--keyword", default="", help="搜索正文、分享卡片和地点，开启互动详情后也搜索评论")
+    p.add_argument("--comment", default="", help="只匹配含指定文字的评论")
+    p.add_argument("--participant", default="", help="精确匹配互动人昵称或 wxid，与 --comment 合用时匹配同一人")
+    p.add_argument("--kind", default="", help="图片、视频、文字、链接、音乐、视频号或其他")
+    p.add_argument("-d", "--days", type=int, help="最近天数，默认 7 天")
+    p.add_argument("--start", default="", help="开始日期 YYYY-MM-DD，与 --end 配合使用")
+    p.add_argument("--end", default="", help="结束日期 YYYY-MM-DD，含当天")
+    p.add_argument("--all", action="store_true", dest="all_cached", help="明确选择全部本地缓存")
+    p.add_argument("--interactions", action="store_true", help="包含缓存的点赞人和评论，默认仅统计条数")
+    p.add_argument("-n", "--limit", type=int, help="阅读默认 20 条，导出默认包含范围内所有匹配项")
+    p.add_argument("--offset", type=int, default=0, help="跳过指定数量的匹配项")
+    p.add_argument("--cursor", default="", help="使用上次返回的 next_cursor 稳定翻页，其他筛选条件保持不变")
+    p.add_argument("-o", "--output", type=Path, help="导出到新的 .html、.json 或 .txt 文件")
+    p.add_argument("--archive", type=Path, help="创建或更新私有 JSON 归档，保留本次未读到的历史记录")
+    p.add_argument("--delta", type=Path, help="另存本次新增和更新的动态到新 JSON 文件")
+    p.add_argument("--report", type=Path, help="输出不含正文和姓名的完整性报告 JSON")
+    p.add_argument("--media", choices=("images", "videos", "all"), help="自动匹配所选账号的可验证本地图片或视频")
+    p.add_argument("--media-max-mb", type=float, help="单个媒体大小上限，默认 100 MiB")
+    p.add_argument("--media-map", type=Path, help="优先使用手动指定的本地图片或视频")
     p = sub.add_parser("stats", parents=[base])
     p.add_argument("-d", "--days", type=int, default=30)
     p = sub.add_parser("media", parents=[base])
@@ -620,6 +720,8 @@ def main():
         r = summary(a.days)
     elif a.cmd == "events":
         r = system_events(a.event, a.days, a.limit)
+    elif a.cmd == "moments":
+        return _moments_cli(a, ap)
     elif a.cmd == "stats":
         r = stats(a.days)
     elif a.cmd == "media":

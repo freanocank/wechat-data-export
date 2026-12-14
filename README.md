@@ -6,7 +6,7 @@
 
 English | [中文](README_ZH.md)
 
-Search, transcribe and export your authorized WeChat 4.x chat history on macOS and Windows. Choose which pictures and videos to include in an offline HTML archive. Use the CLI directly or connect the optional [MCP server](https://developers.openai.com/codex/mcp) and [Codex skill](https://developers.openai.com/codex/skills).
+Search, transcribe and export your authorized WeChat 4.x chat history on macOS and Windows. Read and export locally cached Moments. Choose which pictures and videos to include in an offline HTML archive. Use the CLI directly or connect the optional [MCP server](https://developers.openai.com/codex/mcp) and [Codex skill](https://developers.openai.com/codex/skills).
 
 This independent project is unaffiliated with Tencent. It includes local database decryption and components that access client key material. See [access and data handling](SECURITY.md).
 
@@ -76,12 +76,13 @@ Type-49 share cards use the same parser in reads, searches, summaries, statistic
 
 Search decodes every compressed-text and type-49 candidate in bounded pages, so results are not limited to a fixed recent-card window. It does not create a persistent plaintext search index.
 
-The optional MCP server provides nine tools.
+The optional MCP server provides ten tools.
 
 | Tool | Purpose |
 |---|---|
 | `wechat_list_chats` | List conversations, 100 per page by default; continue with `offset` |
 | `wechat_read_chat` | Read one contact or group |
+| `wechat_read_moments` | Search cached Moments by author, date, type, keyword, comment or participant. Defaults to 20 posts in seven days, up to 100 per page |
 | `wechat_search_messages` | Full-text search |
 | `wechat_recent_messages` | Review recent activity |
 | `wechat_chat_summary` | Structured recent-chat context |
@@ -91,6 +92,26 @@ The optional MCP server provides nine tools.
 | `wechat_read_received_file` | Find a file by name in the selected account, choose among duplicates by `file_id`, and extract text. Set `export=true` to keep a copy |
 
 Ask a vision-capable client to read recent screenshots. The client receives the images and times directly. Use the HTML export below to keep an archive with text, images and videos. Missing, encrypted and unsupported images return status information. A filename search covers the account's received files and cannot establish the sender. Images, text and transcripts may reach client logs or remote models. See [media tools and dependencies](references/export-transcription.md#mcp-media-tools).
+
+## Moments
+
+```bash
+.venv/bin/python scripts/common/query.py moments -d 7 -n 20 --json
+.venv/bin/python scripts/common/query.py moments --mine -d 30 --interactions -o ~/moments-self.html
+.venv/bin/python scripts/common/query.py moments --author "Alice" --start 2026-10-01 --end 2026-10-31 -k travel -o ~/moments-trip.json
+.venv/bin/python scripts/common/query.py moments --kind image --participant "Bob" --comment "next time" -d 30 --json
+.venv/bin/python scripts/common/query.py moments --mine -d 30 --interactions --media all --archive ~/moments-history.json --delta ~/moments-change-01.json --report ~/moments-check-01.json -o ~/moments-01.html
+```
+
+The timeline covers the selected account's local cache. Posts and reactions can be missing or stale. A Windows mirror needs `db_storage/sns/sns.db`. Choose `--mine` for your own posts or `--author` for a nickname, remark or wxid. Resolve ambiguous names with an exact wxid. Both calendar dates are inclusive. Use `--all` to select the complete local cache explicitly.
+
+Pass `next_cursor` as `--cursor` with the same filters to continue from the previous page's boundary and time window. Legacy `--offset` positions can shift when new posts arrive. Combine `--participant` and `--comment` to find a specific person's comments. With `--interactions`, `-k` also searches comment text.
+
+Choose a new `.html`, `.txt` or `.json` path to export all matches in the selected window. Use `-n` to limit the export. Like and comment counts are included. Add `--interactions` to include names and comments. The standalone HTML reader supports search and filters for author and type. All exported content stays in the file when filtered.
+
+Use `--media images`, `videos` or `all` to match readable cached files by digest. Set `--media-max-mb` to change the 100 MiB per-file default. HTML embeds matched files. Keep the adjacent media directory with each JSON export. Use `--media-map map.json` to provide saved local files for individual attachment IDs. The reader never downloads or decrypts media.
+
+The last command creates or refreshes a private `--archive`. Keep the account, filters, interaction and media options consistent on subsequent runs. Give the optional `--delta`, `--report` and `-o` files fresh names. Each run rechecks posts and reactions in the requested date window and labels retained posts absent from this scan. The delta contains new and updated posts only. The report lists parse failures, media status and interaction coverage by ID. See the [Moments guide](references/export-transcription.md#moments).
 
 ## Export and voice
 
@@ -140,7 +161,7 @@ Unit tests use synthetic databases and require no personal WeChat data. The Wind
 python3 -m pytest -q
 python3 -m compileall -q appmsg.py config.py contacts.py crypto.py db.py message.py server.py scripts/common scripts/windows
 bash -n setup.sh scripts/macos/extract_key.sh
-.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 9"
+.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 10"
 ```
 
 Real-data checks are documented in [e2e/README.md](e2e/README.md). The Skill entrypoint is [SKILL.md](SKILL.md); platform and export details live under `references/` to keep agent context small.
