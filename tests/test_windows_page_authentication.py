@@ -7,14 +7,14 @@ SPEC=importlib.util.spec_from_file_location('native_decrypt',Path(__file__).pare
 MODULE=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
-def encrypted_pages():
+def encrypted_pages(count=2):
     from Crypto.Cipher import AES
     raw=bytes(range(32))
     salt=bytes(range(16))
     key=hashlib.pbkdf2_hmac('sha512',raw,salt,256000,32)
     mac_key=hashlib.pbkdf2_hmac('sha512',key,bytes(x^0x3a for x in salt),2,32)
     pages=[]
-    for number in (1,2):
+    for number in range(1, count + 1):
         offset=16 if number==1 else 0
         payload=bytearray(4016-offset)
         if number==1:
@@ -71,6 +71,36 @@ def test_corruption_preserves_existing_output(tmp_path):
     corrupt[4096 + 128] ^= 1
     source = tmp_path / 'encrypted.db'
     source.write_bytes(corrupt)
+    destination = tmp_path / 'plain.db'
+    destination.write_bytes(b'previous verified snapshot')
+    assert MODULE.decrypt_db(raw, str(source), str(destination)) is False
+    assert destination.read_bytes() == b'previous verified snapshot'
+
+
+def test_empty_lock_byte_page_keeps_following_page_in_place(tmp_path, monkeypatch):
+    assert MODULE.lock_byte_page(4096) == 262145
+    # Move the boundary into a small fixture while retaining real page authentication.
+    monkeypatch.setattr(MODULE, 'lock_byte_page', lambda size: 2)
+    raw, pages = encrypted_pages(3)
+    source = tmp_path / 'encrypted.db'
+    source.write_bytes(pages[:4096] + bytes(4096) + pages[8192:])
+    destination = tmp_path / 'plain.db'
+    assert MODULE.decrypt_db(raw, str(source), str(destination)) is True
+    output = destination.read_bytes()
+    assert output[4096:8192] == bytes(4096)
+    assert output[8192:] == bytes(4016) + pages[-80:]
+
+
+@pytest.mark.parametrize('reserved, damaged', [
+    (3, bytes(4096)),                  # Ordinary zero-filled page before the boundary.
+    (2, bytes(4095) + b'x'),           # Even one nonzero byte requires authentication.
+    (2, bytes(8192)),                  # Ordinary zero-filled page after the boundary.
+])
+def test_lock_byte_exception_preserves_old_snapshot_on_damage(tmp_path, monkeypatch, reserved, damaged):
+    monkeypatch.setattr(MODULE, 'lock_byte_page', lambda size: reserved)
+    raw, pages = encrypted_pages()
+    source = tmp_path / 'encrypted.db'
+    source.write_bytes(pages[:4096] + damaged)
     destination = tmp_path / 'plain.db'
     destination.write_bytes(b'previous verified snapshot')
     assert MODULE.decrypt_db(raw, str(source), str(destination)) is False

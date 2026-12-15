@@ -174,6 +174,7 @@ bash -n setup.sh scripts/macos/extract_key.sh
 - [@Lee-Juntong](https://github.com/Lee-Juntong) 修复了消息正文被截断的问题，改进了查询参数校验、流式读取和会话列表分页（[PR #7](https://github.com/freanocank/wechat-data-export/pull/7)、[PR #8](https://github.com/freanocank/wechat-data-export/pull/8)、[PR #12](https://github.com/freanocank/wechat-data-export/pull/12)、[PR #14](https://github.com/freanocank/wechat-data-export/pull/14)），还改进了 Windows 端的自定义数据目录和附件定位，增加了 SQLCipher 逐页认证及已提交 WAL 快照支持（[PR #9](https://github.com/freanocank/wechat-data-export/pull/9)、[PR #10](https://github.com/freanocank/wechat-data-export/pull/10)、[PR #11](https://github.com/freanocank/wechat-data-export/pull/11)、[PR #13](https://github.com/freanocank/wechat-data-export/pull/13)）。
 - [@ShiTan-677](https://github.com/ShiTan-677) 修正了不同数据库分片中的发送者识别，增加了联系人唯一匹配检查，并防止同名附件在导出时相互覆盖（[PR #3](https://github.com/freanocank/wechat-data-export/pull/3)、[PR #4](https://github.com/freanocank/wechat-data-export/pull/4)、[PR #5](https://github.com/freanocank/wechat-data-export/pull/5)），并提出按消息记录本地媒体清单、在导出的聊天记录中关联图片的方案（[Issue #6](https://github.com/freanocank/wechat-data-export/issues/6)）。
 - [@zeweihan](https://github.com/zeweihan) 在 [PR #21](https://github.com/freanocank/wechat-data-export/pull/21) 中贡献了 MCP 图片读取、语音转写和接收文件读取工具。合入的功能还包括 OPUS_RAW 语音支持、静态 WXGF 图片预览、逐个分库自检和相关测试。
+- [@thomascatlee](https://github.com/thomascatlee) 在 [PR #22](https://github.com/freanocank/wechat-data-export/pull/22) 中定位到 Windows 镜像生成失败的原因，提出保留 1 GiB 边界上的全零页。合入时将例外限定为 SQLite 的锁字节页，并补充了 WAL 提交跨过该边界时的处理。
 
 ## License
 
