@@ -12,7 +12,7 @@ import hmac, struct
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "common"))
 from crypto_backend import aes_cbc_decrypt as _aes_cbc_dec
-from wal_snapshot import read_snapshot
+from wal_snapshot import lock_byte_page, read_snapshot
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, SKILL_DIR)
@@ -34,7 +34,12 @@ def decrypt_db(raw: bytes, src: str, dst: str) -> bool:
     enc = hashlib.pbkdf2_hmac("sha512", raw, salt, 256000, 32)
     mac_salt = bytes(value ^ 0x3A for value in salt)
     mac_key = hashlib.pbkdf2_hmac('sha512', enc, mac_salt, 2, 32)
+    # Only SQLite's empty lock-byte page has no SQLCipher payload or HMAC.
+    reserved = lock_byte_page(PAGE)
+    empty_lock_page = data[(reserved - 1) * PAGE:reserved * PAGE] == bytes(PAGE)
     for number in range(1, len(data) // PAGE + 1):
+        if number == reserved and empty_lock_page:
+            continue
         page = data[(number - 1) * PAGE:number * PAGE]
         offset = SALT_SZ if number == 1 else 0
         expected = hmac.new(mac_key, page[offset:PAGE - 64] + struct.pack('<I', number), hashlib.sha512).digest()
@@ -50,6 +55,9 @@ def decrypt_db(raw: bytes, src: str, dst: str) -> bool:
     out += pt0 + data[rstart:PAGE]
     for i in range(1, len(data) // PAGE):
         page = data[i * PAGE:(i + 1) * PAGE]
+        if i + 1 == reserved and empty_lock_page:
+            out += page
+            continue
         iv = page[rstart:rstart + 16]
         out += _aes_cbc_dec(enc, iv, page[:rstart]) + page[rstart:]
     parent = os.path.dirname(dst)

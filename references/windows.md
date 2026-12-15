@@ -34,6 +34,7 @@ Set `WECHAT_ACCOUNT` to the exact name of the authorized account directory. It i
 
 ## Troubleshooting
 
+- For databases larger than 1 GiB, SQLite reserves [one page for locking](https://www.sqlite.org/fileformat2.html#the_lock_byte_page) (page 262145 at 4096 bytes per page). The mirror keeps that page blank if it is all zero or a committed WAL expansion skips it. All other pages must pass authentication. If a page fails, the existing mirror for that database stays in place.
 - If the diagnostic cannot find message databases, check the selected account and the mirror location. The expected layout is `<mirror>\<account>\db_storage\message\message_0.db`.
 - If messages are visible but the original attachments are missing, check [moved data directories](../docs/windows-data-root.md). The mirror and original media use separate roots.
 

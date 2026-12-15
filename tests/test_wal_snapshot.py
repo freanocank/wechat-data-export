@@ -64,6 +64,18 @@ def test_impossible_growth_is_rejected():
         wal_snapshot.merge_committed_pages(b'a' * PAGE, _wal([(999999, 999999, b'b' * PAGE)]))
 
 
+def test_wal_growth_can_skip_only_the_lock_byte_page(monkeypatch):
+    monkeypatch.setattr(wal_snapshot, 'lock_byte_page', lambda size: 2)
+    main = b'a' * PAGE
+    wal = _wal([(3, 3, b'c' * PAGE)])
+    assert wal_snapshot.merge_committed_pages(main, wal) == main + bytes(PAGE) + b'c' * PAGE
+    with pytest.raises(ValueError, match='missing'):
+        wal_snapshot.merge_committed_pages(main, _wal([(4, 4, b'd' * PAGE)]))
+    # Never replace an explicit frame with a synthetic zero page.
+    wal = _wal([(2, 0, b'b' * PAGE), (3, 3, b'c' * PAGE)])
+    assert wal_snapshot.merge_committed_pages(main, wal) == main + b'b' * PAGE + b'c' * PAGE
+
+
 def test_growth_after_truncation_cannot_restore_stale_main_pages():
     main = b'a' * PAGE + b'b' * PAGE + b'c' * PAGE
     wal = _wal([(1, 1, b'd' * PAGE), (3, 3, b'e' * PAGE)])

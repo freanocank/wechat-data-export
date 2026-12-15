@@ -7,6 +7,12 @@ import os
 import struct
 
 
+def lock_byte_page(page_size):
+    """One-based page reserved by SQLite, starting at the 1 GiB boundary."""
+    # https://www.sqlite.org/fileformat2.html#the_lock_byte_page
+    return (1 << 30) // page_size + 1
+
+
 def _checksum(data, byteorder, state=(0, 0)):
     if len(data) % 8:
         raise ValueError('WAL checksum input must contain pairs of words')
@@ -59,6 +65,10 @@ def merge_committed_pages(main, wal, page_size=4096):
             main_available = min(main_available, commit_size)
     if committed_size is None:
         return main
+    # SQLite skips the lock-byte page when a WAL commit grows across it.
+    reserved = lock_byte_page(page_size)
+    if main_available < reserved < committed_size:
+        committed.setdefault(reserved, bytes(page_size))
     if committed_size > main_available + len(committed):
         raise ValueError('WAL commit grows across missing pages')
     output = bytearray()
