@@ -23,7 +23,11 @@ PAGE, RESERVE, SALT_SZ = 4096, 80, 16
 
 
 def decrypt_db(raw: bytes, src: str, dst: str) -> bool:
-    """Decrypt one SQLCipher v4 db to plaintext sqlite. Returns False if key/format mismatch."""
+    """Decrypt one SQLCipher v4 db to plaintext sqlite. Returns False if key/format mismatch.
+
+    Pages whose HMAC fails (except page 1) are zeroed in the output instead of
+    aborting the whole database. Page 1 failure still means wrong key/format.
+    """
     try:
         data = read_snapshot(src)
     except ValueError:
@@ -34,12 +38,15 @@ def decrypt_db(raw: bytes, src: str, dst: str) -> bool:
     enc = hashlib.pbkdf2_hmac("sha512", raw, salt, 256000, 32)
     mac_salt = bytes(value ^ 0x3A for value in salt)
     mac_key = hashlib.pbkdf2_hmac('sha512', enc, mac_salt, 2, 32)
+    bad_pages = set()
     for number in range(1, len(data) // PAGE + 1):
         page = data[(number - 1) * PAGE:number * PAGE]
         offset = SALT_SZ if number == 1 else 0
         expected = hmac.new(mac_key, page[offset:PAGE - 64] + struct.pack('<I', number), hashlib.sha512).digest()
         if not hmac.compare_digest(expected, page[PAGE - 64:PAGE]):
-            return False
+            if number == 1:
+                return False
+            bad_pages.add(number)
     rstart = PAGE - RESERVE
     # verify page 1 header before committing
     iv0 = data[rstart:rstart + 16]
@@ -49,9 +56,14 @@ def decrypt_db(raw: bytes, src: str, dst: str) -> bool:
     out = bytearray(b"SQLite format 3\x00")
     out += pt0 + data[rstart:PAGE]
     for i in range(1, len(data) // PAGE):
+        if i + 1 in bad_pages:
+            out += b"\x00" * PAGE
+            continue
         page = data[i * PAGE:(i + 1) * PAGE]
         iv = page[rstart:rstart + 16]
         out += _aes_cbc_dec(enc, iv, page[:rstart]) + page[rstart:]
+    if bad_pages:
+        print("    zeroed pages:", sorted(bad_pages))
     parent = os.path.dirname(dst)
     os.makedirs(parent, mode=0o700, exist_ok=True)
     try:
