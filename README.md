@@ -1,7 +1,7 @@
 # wechat-decrypt
 
 [![tests](https://github.com/tzwkb/wechat-decrypt/actions/workflows/tests.yml/badge.svg)](https://github.com/tzwkb/wechat-decrypt/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 
 English | [中文](README_ZH.md)
@@ -145,4 +145,4 @@ Real-data checks are documented in [e2e/README.md](e2e/README.md). The Skill ent
 
 ## License
 
-MIT
+MITNC-1.0 covers the maintainer’s original work. Upstream code and third-party contributions received under MIT retain their [original terms](THIRD-PARTY-NOTICES.txt).
