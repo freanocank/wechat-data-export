@@ -1,7 +1,7 @@
 # WeChat Data Export
 
 [![tests](https://github.com/freanocank/wechat-data-export/actions/workflows/tests.yml/badge.svg)](https://github.com/freanocank/wechat-data-export/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 
 [English](README.md) | 中文
@@ -178,4 +178,4 @@ bash -n setup.sh scripts/macos/extract_key.sh
 
 ## License
 
-MIT
+MITNC-1.0 适用于项目维护者的原创部分。上游代码和原以 MIT 许可提交的第三方贡献保留[原许可](THIRD-PARTY-NOTICES.txt)。
